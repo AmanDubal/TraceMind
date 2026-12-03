@@ -19,6 +19,7 @@ yarn-error.log*
 Thumbs.db
 
 *.zip
-
+CLAUDE.md
 Project_code.txt
-Project_description.txt
+Project_decription.txt
+.gitignore
