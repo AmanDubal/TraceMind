@@ -1,0 +1,14 @@
+{
+  "name": "flowpilot-monorepo",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm --workspace=@flowpilot/api run dev",
+    "dev:web": "npm --workspace=@flowpilot/web run dev",
+    "prisma:generate": "npm --workspace=@flowpilot/api run prisma:generate",
+    "prisma:migrate": "npm --workspace=@flowpilot/api run prisma:migrate",
+    "prisma:seed": "npm --workspace=@flowpilot/api run prisma:seed"
+  }
+}

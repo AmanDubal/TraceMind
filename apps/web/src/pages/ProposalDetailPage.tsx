@@ -1,0 +1,9 @@
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api } from '../api/client';
+
+export const ProposalDetailPage: React.FC = () => {
+  const {id}=useParams();const [proposal,setProposal]=useState<any>(null);const [reason,setReason]=useState('');
+  const load=()=>{if(id)api.proposal(id).then(setProposal)};useEffect(()=>{load()},[id]);if(!proposal)return <p>Loading proposal...</p>;
+  return <div><h1 className="text-2xl font-semibold">{proposal.title}</h1><p className="mb-6 mt-1 text-sm text-zinc-500">{proposal.status} · {proposal.coworker.name}</p><div className="grid gap-6 lg:grid-cols-2"><div className="rounded-xl border border-zinc-800 p-4"><h2 className="mb-3 font-medium">Current configuration</h2><pre className="text-xs text-zinc-400">{JSON.stringify(proposal.currentConfiguration,null,2)}</pre></div><div className="rounded-xl border border-zinc-800 p-4"><h2 className="mb-3 font-medium">Proposed configuration</h2><pre className="text-xs text-zinc-400">{JSON.stringify(proposal.proposedConfiguration,null,2)}</pre></div></div><div className="mt-6 max-w-2xl"><p className="text-sm text-zinc-400">{proposal.whyItShouldHelp}</p><textarea className="mt-4 w-full rounded border border-zinc-700 bg-zinc-950 p-3" placeholder="Review reason" value={reason} onChange={e=>setReason(e.target.value)}/><div className="mt-3 flex gap-3">{proposal.status==='PENDING_REVIEW'&&<><button onClick={()=>api.approve(proposal.id,reason).then(load)} className="rounded bg-emerald-700 px-4 py-2 text-sm">Approve</button><button onClick={()=>api.reject(proposal.id,reason).then(load)} className="rounded bg-red-800 px-4 py-2 text-sm">Reject</button></>}{proposal.status==='APPROVED'&&<button onClick={()=>api.apply(proposal.id).then(load)} className="rounded bg-indigo-600 px-4 py-2 text-sm">Apply approved change</button>}</div></div></div>;
+};

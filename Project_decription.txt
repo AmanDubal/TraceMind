@@ -1,0 +1,588 @@
+MASTER BUILD PROMPT — FLOWPILOT
+You are a senior full-stack engineer, AI systems architect and product designer. Build a complete, working, production-quality mini implementation of an AI-powered workflow generation engine.
+Project objective
+Build FlowPilot, a platform that converts natural-language instructions into structured, validated and executable workflows.
+The project is inspired by the engineering architecture described in:
+Original article:
+https://www.atomicwork.com/blog/building-ai-workflows-with-claude
+Author: Shanthi Vardhan, Founding Team, Engineering at Atomicwork.
+Study the article and use its described architectural principles as the technical reference.
+This is an independent educational implementation. Do not copy Atomicwork's proprietary source code, branding, UI, internal APIs or claim that this is their implementation.
+The objective is to reproduce a smaller but genuinely functional version of the core engineering concepts.
+Core use case
+A user enters:
+"When a new employee joins, create their account, assign Office 365 access, add them to their department's Slack channels, allocate a laptop and create an onboarding checklist."
+FlowPilot should:
+Understand the user's intent.
+Discover available integrations, actions and schemas.
+Discover organization-specific fields and configuration.
+Generate a structured execution plan.
+Resolve human-readable values into actual identifiers.
+Ask for clarification when a reference is ambiguous.
+Generate a deterministic workflow definition.
+Validate the workflow.
+Display the workflow visually.
+Display the generated workflow-as-code.
+Ask for human approval.
+Execute the approved workflow using simulated integrations.
+Save execution progress and allow users to resume sessions.
+The application must actually perform these operations. Do not build a static dashboard with buttons that do nothing.
+Technology stack
+Use the following stack:
+Frontend:
+React
+TypeScript
+Vite
+Tailwind CSS
+React Flow (@xyflow/react)
+Lucide React
+TanStack Query
+Backend:
+Node.js
+TypeScript
+Express
+PostgreSQL
+Prisma ORM
+Zod for validation
+AI and orchestration:
+Anthropic Claude API
+Claude Agent SDK where appropriate
+Model Context Protocol (MCP) SDK
+Structured JSON outputs
+Specialized agent pipeline
+Testing:
+Vitest
+Supertest
+Playwright
+Infrastructure:
+Docker
+Docker Compose
+Environment-based configuration
+Use current stable package versions and consult official documentation before implementing SDK integrations. Do not invent SDK methods.
+Keep the architecture modular, but avoid unnecessary microservices.
+System architecture
+Implement the following pipeline.
+USER PROMPT
+|
+v
+INTENT UNDERSTANDING AGENT
+|
++-------------------------------+
+|                               |
+v                               v
+PLATFORM DISCOVERY AGENT      CONTEXT DISCOVERY AGENT
+|                               |
++---------------+---------------+
+|
+v
+PLANNER AGENT
+|
+v
+IDENTIFIER RESOLUTION
+|
+v
+DETERMINISTIC BUILDER
+|
+v
+VALIDATOR AGENT
+|
++-----+-----+
+|           |
+Valid       Invalid
+|           |
+|       Correction loop
+|           |
+|      Planner / Identifier
+|           |
++-----<-----+
+|
+v
+HUMAN APPROVAL
+|
+v
+WORKFLOW EXECUTOR
+|
+v
+PERSISTENT RESULTS
+Each stage must have clear input and output contracts.
+Do not allow an LLM to directly generate and execute arbitrary application code.
+Implement specialized agents
+A. Intent Understanding Agent
+Responsibilities:
+Parse natural-language requests.
+Identify the desired outcome.
+Extract triggers.
+Extract actions.
+Identify conditions and dependencies.
+Identify missing information.
+Return structured JSON.
+Example:
+Input:
+"When an employee joins, create an account and assign a laptop."
+Output:
+{
+"goal": "Automate employee onboarding",
+"trigger": {
+"type": "event",
+"event": "employee.created"
+},
+"actions": [
+{
+"type": "create_account"
+},
+{
+"type": "assign_asset"
+}
+]
+}
+The output should follow a defined schema.
+B. Platform Discovery Agent
+Discover available platform capabilities.
+Implement a mock MCP server exposing tools such as:
+list_integrations
+list_available_actions
+get_action_schema
+list_triggers
+get_integration_status
+The agent must inspect tool definitions and schemas at runtime instead of relying entirely on hardcoded assumptions.
+Use at least three simulated integrations:
+Identity Management
+Collaboration Platform
+Asset Management
+Each integration should have different actions and input schemas.
+C. Context Discovery Agent
+Discover organization-specific configuration.
+Example organization:
+Company: Demo Corporation
+Departments:
+Engineering
+Sales
+Marketing
+Finance
+Teams:
+Network Support
+Network Infrastructure
+IT Operations
+Priority:
+Low
+Medium
+High
+Critical
+The agent must discover available fields, field types, valid values and identifiers.
+Run Platform Discovery and Context Discovery concurrently because their results are independent.
+Ensure both complete before planning starts.
+D. Planner Agent
+Convert the user's intent into a structured workflow plan.
+Responsibilities:
+Select available actions.
+Inspect their schemas.
+Determine execution order.
+Establish dependencies.
+Generate conditional branches.
+Identify required identifiers.
+Produce a typed intermediate representation.
+Example plan:
+{
+"workflowName": "Employee Onboarding",
+"trigger": {
+"type": "event",
+"name": "employee.created"
+},
+"steps": [
+{
+"id": "step_1",
+"action": "create_account",
+"dependsOn": []
+},
+{
+"id": "step_2",
+"action": "assign_software",
+"dependsOn": ["step_1"]
+},
+{
+"id": "step_3",
+"action": "assign_laptop",
+"dependsOn": ["step_1"]
+}
+]
+}
+Use schema validation for every agent response.
+E. Identifier Resolution Agent
+Resolve human-readable descriptions into actual IDs.
+Examples:
+"Engineering" -> department_001
+"Network Support" -> team_002
+"High priority" -> priority_03
+"MacBook Pro" -> asset_type_004
+Important behavior:
+If the user says "network team" and two possible teams match, do not arbitrarily choose one.
+Return an ambiguity response and ask the user to select the correct team.
+Create an interactive clarification interface in the frontend.
+Store resolved identifiers in the workflow plan.
+F. Deterministic Workflow Builder
+This is one of the most important components.
+Generate executable workflow definitions using deterministic transformations.
+The same validated plan and resolved identifiers must always produce the same workflow output.
+Do not use an LLM to freely generate executable code.
+Generate two representations from the same intermediate representation:
+Visual workflow graph.
+Workflow-as-code.
+The generated code should contain:
+Trigger definitions.
+Node definitions.
+Action configurations.
+Input mappings.
+Dependencies.
+Conditions.
+Output mappings.
+Provide an option to view and copy the generated code.
+G. Validator Agent
+Validate the workflow before approval.
+Implement checks for:
+Missing required fields.
+Invalid data types.
+Invalid action configurations.
+Missing dependencies.
+Invalid graph edges.
+Unreachable nodes.
+Circular dependencies.
+Invalid condition references.
+Unknown integration actions.
+Unresolved identifiers.
+Implement correction routing:
+Missing identifiers -> Identifier Resolution Agent.
+Invalid action configuration -> Planner Agent.
+Invalid graph structure -> Workflow Builder / Planner.
+Temporary integration failures -> Retry policy.
+Limit correction attempts to three per workflow stage.
+Add repeated-error detection to prevent infinite correction loops.
+If automatic correction fails, return a useful error to the user.
+H. Workflow Executor
+Implement a simulated execution engine.
+It should:
+Execute nodes in dependency order.
+Support sequential execution.
+Support independent parallel steps.
+Evaluate conditions.
+Record execution results.
+Handle failed actions.
+Support retry policies.
+Maintain execution state.
+Create simulated integrations with realistic success and failure responses.
+Never execute arbitrary code generated by the AI.
+Only execute registered, allowlisted actions.
+Human approval
+The workflow must not execute immediately after generation.
+Create an approval stage.
+The user should be able to:
+Review the workflow.
+Inspect every action.
+Inspect input parameters.
+Review dependencies.
+Approve the workflow.
+Reject the workflow.
+Request modifications.
+Only an approved workflow can be executed.
+Record approval status and timestamp.
+Durable workflow state
+Implement persistent workflow sessions.
+Use PostgreSQL to store:
+User sessions.
+Original prompts.
+Discovery results.
+Intermediate workflow plans.
+Identifier resolutions.
+Validation results.
+Approval status.
+Execution history.
+Agent stage status.
+Persist state after every major pipeline stage.
+A user should be able to refresh the browser, reopen a workflow and continue from the last completed stage.
+Do not depend on in-memory variables as the only source of workflow state.
+For this mini implementation, use a persisted stage-based execution state machine with retry handling. Keep the design extensible for Temporal integration later.
+Frontend design
+Build a polished enterprise SaaS application.
+Design direction:
+Modern AI developer platform.
+Minimal and professional.
+Dark and light theme support.
+Clean typography.
+Subtle borders and shadows.
+Consistent spacing.
+Responsive layouts.
+Smooth transitions.
+Professional technical dashboard.
+Avoid generic AI landing-page designs.
+Main dashboard
+Display:
+Total workflows.
+Successful executions.
+Failed executions.
+Pending approvals.
+Recent workflow activity.
+Include a prominent "Create Workflow" button.
+Workflow creation page
+Include:
+Large natural-language prompt input.
+Example prompts.
+Generate button.
+Agent pipeline progress.
+Current processing stage.
+Error and clarification states.
+Show real backend progress, not fake loading animations.
+Workflow builder page
+Use React Flow.
+Show:
+Trigger nodes.
+Action nodes.
+Conditional nodes.
+Dependency edges.
+Execution status.
+Node configuration panel.
+Allow users to inspect individual nodes.
+Generated code panel
+Include:
+Syntax highlighting.
+JSON / TypeScript tabs where applicable.
+Copy button.
+Download option.
+Validation panel
+Display:
+Validation status.
+Errors.
+Warnings.
+Resolved references.
+Correction attempts.
+Approval panel
+Show a complete summary before execution.
+Include explicit Approve and Reject actions.
+Execution monitoring page
+Display:
+Execution timeline.
+Current node.
+Completed nodes.
+Failed nodes.
+Retry information.
+Execution logs.
+Final output.
+Workflow history
+Users should be able to:
+View previous workflows.
+Reopen workflows.
+Inspect previous executions.
+Resume pending workflows.
+Database design
+Create Prisma models for:
+User
+Organization
+Workflow
+WorkflowStage
+WorkflowNode
+WorkflowEdge
+Integration
+IntegrationTool
+WorkflowExecution
+ExecutionLog
+Approval
+IdentifierResolution
+Use proper foreign keys, timestamps, indexes and status enums.
+Implement database migrations.
+Security requirements
+Implement:
+Input validation.
+API rate limiting.
+Secure environment variables.
+Authentication.
+Organization-level data isolation.
+Authorization checks.
+No exposed API keys.
+Safe tool execution.
+Integration allowlists.
+Approval enforcement.
+Audit logs.
+Never expose integration credentials to the frontend or LLM prompts.
+Use mock integrations by default.
+Do not connect to real company systems or perform real account provisioning.
+Demo scenarios
+The application must support at least these scenarios:
+Scenario 1: Successful onboarding
+Create a new employee account, assign software, allocate a laptop and generate an onboarding checklist.
+Scenario 2: Ambiguous identifier
+User requests assignment to the "network team."
+The system finds two possible matches and asks the user to clarify.
+Scenario 3: Invalid field
+The planner generates an invalid action parameter.
+The validator detects the issue and routes it for correction.
+Scenario 4: Failed integration
+The simulated asset management integration fails temporarily.
+The executor retries and records the result.
+Scenario 5: Human rejection
+The user reviews a generated workflow and rejects it.
+The workflow must not execute.
+Scenario 6: Resume execution
+A workflow pauses for user approval. The browser is refreshed. The workflow should restore its previous state.
+Scenario 7: Conditional workflow
+If the employee is in Engineering, assign engineering software. Otherwise, assign standard software.
+Testing requirements
+Write actual automated tests.
+Unit tests:
+Intent schema validation.
+Identifier resolution.
+Deterministic workflow generation.
+Graph validation.
+Dependency ordering.
+Condition evaluation.
+Retry handling.
+Integration tests:
+Discovery pipeline.
+Agent handoffs.
+Workflow generation.
+Approval enforcement.
+Execution persistence.
+End-to-end tests:
+Create workflow.
+Generate plan.
+Resolve ambiguous identifier.
+Validate workflow.
+Approve workflow.
+Execute workflow.
+Inspect results.
+Refresh and resume.
+Include a test verifying that identical plans produce identical generated workflow definitions.
+Project structure
+Use a clean monorepo:
+flowpilot/
+|
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   ├── pages/
+│   │   │   ├── features/
+│   │   │   ├── hooks/
+│   │   │   ├── services/
+│   │   │   └── types/
+│   │   └── package.json
+│   │
+│   └── api/
+│       ├── src/
+│       │   ├── agents/
+│       │   ├── orchestration/
+│       │   ├── discovery/
+│       │   ├── planning/
+│       │   ├── identifiers/
+│       │   ├── builder/
+│       │   ├── validator/
+│       │   ├── executor/
+│       │   ├── mcp/
+│       │   ├── integrations/
+│       │   ├── persistence/
+│       │   ├── routes/
+│       │   └── middleware/
+│       └── package.json
+│
+├── packages/
+│   └── shared/
+│       ├── schemas/
+│       ├── types/
+│       └── constants/
+│
+├── prisma/
+├── tests/
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+├── CLAUDE.md
+├── package.json
+└── README.md
+You may adjust the structure if a better technical reason exists.
+Development rules
+Follow these rules throughout implementation:
+Build actual working functionality.
+Do not create fake metrics or fabricated execution results.
+Do not use hardcoded responses as substitutes for agent behavior.
+Mock enterprise integrations, but implement realistic discovery and execution contracts.
+Use deterministic transformations wherever precision matters.
+Use LLM reasoning only where it provides value.
+Keep all API interactions server-side.
+Validate every LLM response.
+Handle API failures and timeouts.
+Avoid unnecessary abstractions.
+Keep code readable and maintainable.
+Do not leave placeholder buttons or unfinished core features.
+Do not claim a feature works unless it has been implemented and tested.
+Do not use Atomicwork's logo or branding.
+Document all deviations from the reference architecture.
+Deployment
+Prepare the application for deployment.
+Requirements:
+Docker Compose for local development.
+PostgreSQL configuration.
+Production build scripts.
+Environment configuration.
+Health-check endpoints.
+Database migrations.
+Deployment documentation.
+Keep the frontend and backend independently deployable.
+Document deployment options that support PostgreSQL and persistent backend execution.
+Do not assume that a serverless deployment can safely support long-running workflow execution.
+README and documentation
+Create a professional README containing:
+Project overview.
+Original engineering article reference.
+Problem statement.
+Architecture diagram.
+Agent pipeline.
+Technology stack.
+Screenshots.
+Installation instructions.
+Environment setup.
+API documentation.
+Demo scenarios.
+Testing instructions.
+Deployment instructions.
+Limitations and future improvements.
+Explicitly acknowledge that this project is an independent mini implementation inspired by Atomicwork's published engineering article.
+Do not imply affiliation or endorsement.
+Implementation process
+Work in phases.
+Phase 1: Analyze the requirements and create the architecture.
+Phase 2: Set up the monorepo, dependencies, database and shared schemas.
+Phase 3: Implement mock MCP integrations and capability discovery.
+Phase 4: Implement specialized agents and structured planning.
+Phase 5: Implement identifier resolution and clarification.
+Phase 6: Implement deterministic workflow generation.
+Phase 7: Implement graph and schema validation.
+Phase 8: Implement approval and execution.
+Phase 9: Implement durable persistence and resume.
+Phase 10: Build the complete frontend.
+Phase 11: Write and run automated tests.
+Phase 12: Prepare deployment and documentation.
+Do not attempt to implement everything in one giant file or one unverified code-generation pass.
+At each phase:
+Implement the functionality.
+Run relevant tests.
+Fix errors.
+Update documentation.
+Verify integration with previous phases.
+Maintain CLAUDE.md with architecture decisions, development commands, conventions and current progress.
+Final acceptance criteria
+The project is complete only when:
+A user can enter a natural-language request.
+Discovery agents run concurrently.
+The planner generates a structured plan.
+Ambiguous references trigger clarification.
+The workflow builder produces deterministic output.
+Visual graph and generated code represent the same plan.
+The validator catches invalid workflows.
+Corrections are limited and properly routed.
+Users can approve or reject workflows.
+Only approved workflows execute.
+Simulated integrations actually execute actions.
+Results and execution logs persist.
+Users can refresh and resume workflows.
+Automated tests pass.
+The application builds successfully.
+Deployment instructions work.
+Start by examining the existing directory. If it is empty, initialize the project. If it contains files, inspect them before changing anything.
+First provide a concise architecture and implementation plan, then begin building the actual application. Do not stop after generating a plan or mockup. Continue through implementation, testing and documentation.

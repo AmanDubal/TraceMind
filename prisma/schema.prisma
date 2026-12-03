@@ -1,0 +1,356 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum CoworkerStatus {
+  ACTIVE
+  PAUSED
+  RETIRED
+}
+
+enum TraceStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TraceEventStatus {
+  INFO
+  SUCCESS
+  WARN
+  ERROR
+}
+
+enum BehaviorCategory {
+  ROLE
+  ERROR_MODE
+  SECURITY
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum EvaluationResult {
+  PASS
+  FAIL
+  NEEDS_REVIEW
+  NOT_APPLICABLE
+}
+
+enum JudgeType {
+  ROLE
+  ERROR_MODE
+  SECURITY
+}
+
+enum DriftTrend {
+  INCREASING
+  DECREASING
+  STABLE
+  INSUFFICIENT_DATA
+}
+
+enum RootCauseCategory {
+  INSTRUCTIONS
+  TOOLS
+  KNOWLEDGE
+  CONFIGURATION
+  PERMISSIONS
+  OPERATING_ENVIRONMENT
+}
+
+enum ProposalTarget {
+  INSTRUCTIONS
+  TOOL_CONTRACT
+  KNOWLEDGE
+  CONFIGURATION
+  PERMISSIONS
+  OPERATING_ENVIRONMENT
+}
+
+enum ProposalStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  APPLIED
+  FAILED
+  ROLLED_BACK
+}
+
+model Tenant {
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  users     User[]
+  coworkers Coworker[]
+  behaviors Behavior[]
+  traces    ExecutionTrace[]
+  proposals ImprovementProposal[]
+  auditLogs AuditLog[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model User {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  email     String   @unique
+  name      String
+  role      UserRole @default(VIEWER)
+  approvals ApprovalRecord[]
+  auditLogs AuditLog[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, role])
+}
+
+model Coworker {
+  id                    String                    @id @default(cuid())
+  tenantId              String
+  tenant                Tenant                    @relation(fields: [tenantId], references: [id])
+  name                  String
+  description           String
+  role                  String
+  status                CoworkerStatus            @default(ACTIVE)
+  activeConfigurationId String?
+  configurations        CoworkerConfiguration[]
+  traces                ExecutionTrace[]
+  driftIncidents        DriftIncident[]
+  rootCauses            RootCauseAnalysis[]
+  proposals             ImprovementProposal[]
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+}
+
+model CoworkerConfiguration {
+  id             String                    @id @default(cuid())
+  tenantId       String
+  coworkerId     String
+  coworker       Coworker                  @relation(fields: [coworkerId], references: [id])
+  version        Int
+  instructions   Json
+  toolContracts  Json
+  knowledge      Json
+  permissions    Json
+  operating      Json
+  status         String                    @default("ACTIVE")
+  sourceProposal ImprovementProposal?       @relation("ProposalConfiguration")
+  createdById    String?
+  createdAt      DateTime                  @default(now())
+
+  @@unique([coworkerId, version])
+  @@index([tenantId, coworkerId, version])
+}
+
+model ExecutionTrace {
+  id                    String             @id @default(cuid())
+  tenantId              String
+  tenant                Tenant             @relation(fields: [tenantId], references: [id])
+  coworkerId            String
+  coworker              Coworker           @relation(fields: [coworkerId], references: [id])
+  runId                 String
+  task                  String
+  status                TraceStatus        @default(RUNNING)
+  model                 String?
+  configurationVersion  Int
+  startTime             DateTime
+  endTime               DateTime?
+  durationMs            Int?
+  finalResponse         String?
+  finalOutcome          String?
+  events                TraceEvent[]
+  evaluations           BehaviorEvaluation[]
+  rootCauses            RootCauseAnalysis[] @relation("TraceRootCause")
+  createdAt             DateTime           @default(now())
+
+  @@unique([tenantId, runId])
+  @@index([tenantId, coworkerId, status])
+  @@index([startTime])
+}
+
+model TraceEvent {
+  id          String           @id @default(cuid())
+  tenantId    String
+  traceId     String
+  trace       ExecutionTrace   @relation(fields: [traceId], references: [id], onDelete: Cascade)
+  eventType   String
+  sequence    Int
+  timestamp   DateTime
+  status      TraceEventStatus @default(INFO)
+  input       Json?
+  output      Json?
+  metadata    Json?
+  error       Json?
+
+  @@unique([traceId, sequence])
+  @@index([tenantId, traceId, sequence])
+}
+
+model Behavior {
+  id          String        @id @default(cuid())
+  tenantId    String
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  name        String
+  description String
+  category    BehaviorCategory
+  severity    Severity
+  criteria    Json
+  enabled     Boolean       @default(true)
+  applicableCoworkers Json
+  version     Int           @default(1)
+  evaluations BehaviorEvaluation[]
+  driftIncidents DriftIncident[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, category, enabled])
+}
+
+model BehaviorEvaluation {
+  id            String           @id @default(cuid())
+  tenantId      String
+  traceId       String
+  trace         ExecutionTrace   @relation(fields: [traceId], references: [id], onDelete: Cascade)
+  behaviorId    String
+  behavior      Behavior         @relation(fields: [behaviorId], references: [id])
+  judgeType     JudgeType
+  result        EvaluationResult
+  confidence    Float
+  explanation   String
+  evidenceEventIds Json
+  evaluatorVersion String
+  evaluatedAt   DateTime         @default(now())
+
+  @@unique([traceId, behaviorId, evaluatorVersion])
+  @@index([tenantId, result, evaluatedAt])
+  @@index([behaviorId, result])
+}
+
+model DriftIncident {
+  id              String       @id @default(cuid())
+  tenantId        String
+  coworkerId      String
+  coworker        Coworker     @relation(fields: [coworkerId], references: [id])
+  behaviorId      String
+  behavior        Behavior     @relation(fields: [behaviorId], references: [id])
+  baselinePassRate Float
+  currentPassRate  Float
+  failureRate      Float
+  affectedTraceCount Int
+  severity         Severity
+  trend            DriftTrend
+  firstDetectedAt  DateTime
+  lastObservedAt   DateTime
+  supportingTraceIds Json
+  rootCauses       RootCauseAnalysis[]
+  createdAt        DateTime     @default(now())
+
+  @@index([tenantId, coworkerId, severity])
+}
+
+model RootCauseAnalysis {
+  id               String             @id @default(cuid())
+  tenantId         String
+  coworkerId       String
+  coworker         Coworker           @relation(fields: [coworkerId], references: [id])
+  driftIncidentId  String
+  driftIncident    DriftIncident       @relation(fields: [driftIncidentId], references: [id])
+  affectedBehaviorId String
+  problemSummary   String
+  supportingTraceIds Json
+  evidenceEventIds Json
+  category         RootCauseCategory
+  hypothesis       String
+  confidence       Float
+  alternativeExplanations Json
+  recommendedInvestigation String
+  supportingTraces ExecutionTrace[]   @relation("TraceRootCause")
+  proposals        ImprovementProposal[]
+  createdAt        DateTime           @default(now())
+
+  @@index([tenantId, driftIncidentId])
+}
+
+model ImprovementProposal {
+  id                 String          @id @default(cuid())
+  tenantId           String
+  tenant             Tenant          @relation(fields: [tenantId], references: [id])
+  coworkerId         String
+  coworker           Coworker        @relation(fields: [coworkerId], references: [id])
+  rootCauseId        String
+  rootCause          RootCauseAnalysis @relation(fields: [rootCauseId], references: [id])
+  title              String
+  problemSummary     String
+  target             ProposalTarget
+  currentConfiguration Json
+  proposedConfiguration Json
+  whyItShouldHelp    String
+  expectedImpact     String
+  risks              Json
+  supportingEvidence Json
+  confidence         Float
+  status             ProposalStatus  @default(PENDING_REVIEW)
+  reviewNotes        String?
+  appliedConfiguration CoworkerConfiguration? @relation("ProposalConfiguration", fields: [appliedConfigurationId], references: [id])
+  appliedConfigurationId String? @unique
+  approvals          ApprovalRecord[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([tenantId, status, createdAt])
+}
+
+model ApprovalRecord {
+  id          String              @id @default(cuid())
+  tenantId    String
+  proposalId  String
+  proposal    ImprovementProposal @relation(fields: [proposalId], references: [id])
+  userId      String
+  user        User                @relation(fields: [userId], references: [id])
+  decision    ProposalStatus
+  reason      String?
+  previousVersion Int
+  newVersion  Int?
+  createdAt   DateTime            @default(now())
+
+  @@index([tenantId, proposalId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  actorId     String?
+  actor       User?    @relation(fields: [actorId], references: [id])
+  action      String
+  proposalId  String?
+  previousVersion Int?
+  newVersion  Int?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
