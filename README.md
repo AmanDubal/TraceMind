@@ -1,4 +1,4 @@
-# FlowPilot
+# TraceMind
 
 ![Reference](https://img.shields.io/badge/reference-Atomicwork-blue)
 ![Architecture](https://img.shields.io/badge/architecture-observability-purple)
@@ -6,7 +6,7 @@
 
 **Tags:** `AI-coworkers` `observability` `self-improvement` `behavior-evals` `drift-detection` `human-in-the-loop` `OpenRouter` `Claude` `PostgreSQL` `Zod` `React` `Docker`
 
-FlowPilot is an independent mini implementation of an AI Coworker observability and self-improvement feedback loop. It records complete execution traces, evaluates trajectories against configurable behaviors, detects recurring drift, proposes targeted improvements and requires administrator approval before configuration changes are applied.
+TraceMind is an independent mini implementation of an AI Coworker observability and self-improvement feedback loop. It records complete execution traces, evaluates trajectories against configurable behaviors, detects recurring drift, proposes targeted improvements and requires administrator approval before configuration changes are applied.
 
 This implementation uses seeded and simulated data. It does not monitor real enterprise systems, modify real permissions or claim autonomous production modification.
 
@@ -18,11 +18,11 @@ This project is inspired only by:
 - **Author:** Aparna Chugh, Product @ Atomicwork
 - **Published:** September 15, 2026
 
-FlowPilot is not based on Atomicwork's separate workflow-builder article or internal implementation. It does not implement Atomicwork proprietary systems.
+TraceMind is not based on Atomicwork's separate workflow-builder article or internal implementation. It does not implement Atomicwork proprietary systems.
 
 ## Problem
 
-AI Coworkers make stateful decisions across long-horizon traces. A final answer alone cannot explain whether the Coworker followed policy, handled errors safely or used permissions correctly. FlowPilot makes the evaluation and improvement loop inspectable:
+AI Coworkers make stateful decisions across long-horizon traces. A final answer alone cannot explain whether the Coworker followed policy, handled errors safely or used permissions correctly. TraceMind makes the evaluation and improvement loop inspectable:
 
 1. Collect execution traces and ordered events.
 2. Judge complete trajectories with deterministic and structured evaluators.
@@ -148,11 +148,11 @@ PostgreSQL must be reachable through `DATABASE_URL`.
 ## Environment variables
 
 ```text
-DATABASE_URL=postgresql://flowpilot:flowpilot_secure_password@localhost:5432/flowpilot_db?schema=public
+DATABASE_URL=postgresql://TraceMind:TraceMind_secure_password@localhost:5432/TraceMind_db?schema=public
 OPENROUTER_API_KEY=
 OPENROUTER_MODEL=anthropic/claude-3.5-sonnet
 OPENROUTER_APP_URL=
-OPENROUTER_APP_NAME=FlowPilot
+OPENROUTER_APP_NAME=TraceMind
 PORT=4000
 VITE_API_URL=http://localhost:4000
 ```
